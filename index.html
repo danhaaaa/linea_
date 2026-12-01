@@ -1,0 +1,667 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Linea — photo to line art</title>
+<style>
+  :root{
+    --bg:#0b0b0e; --panel:rgba(255,255,255,.045); --stroke:rgba(255,255,255,.09);
+    --text:#f3f3f1; --dim:#8f8f98; --lime:#d4ff3f; --violet:#8f7bff;
+    --sans:-apple-system,"SF Pro Display","Pretendard","Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",system-ui,sans-serif;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0}
+  body{
+    font-family:var(--sans); color:var(--text); min-height:100vh; background:var(--bg);
+    background-image:
+      radial-gradient(700px 420px at 8% -5%, rgba(212,255,63,.14), transparent 60%),
+      radial-gradient(800px 520px at 100% 105%, rgba(143,123,255,.18), transparent 60%),
+      radial-gradient(rgba(255,255,255,.07) 1px, transparent 1px);
+    background-size:auto,auto,26px 26px; background-attachment:fixed;
+    -webkit-font-smoothing:antialiased;
+  }
+  .wrap{max-width:1320px;margin:0 auto;padding:22px 28px 40px}
+
+  /* 상단 바 */
+  header{display:flex;align-items:center;justify-content:space-between;margin-bottom:22px}
+  .logo{display:flex;align-items:center;gap:12px}
+  .mark{width:38px;height:38px;border-radius:12px;background:var(--lime);display:grid;place-items:center;box-shadow:0 8px 28px -8px rgba(212,255,63,.6)}
+  .brand{font-size:24px;font-weight:800;letter-spacing:-.04em;margin:0}
+  .brand span{color:var(--dim);font-weight:500;font-size:13px;letter-spacing:0;margin-left:10px}
+  .pill{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--dim);padding:8px 14px;border-radius:999px;background:var(--panel);border:1px solid var(--stroke);backdrop-filter:blur(10px)}
+  .pill::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--lime);box-shadow:0 0 10px var(--lime)}
+
+  main{display:grid;grid-template-columns:1fr 340px;gap:20px;align-items:start}
+  @media(max-width:900px){main{grid-template-columns:1fr} aside{order:2}}
+
+  /* 작업 화면 */
+  #drop{min-height:640px;display:flex;align-items:center;justify-content:center;text-align:center;cursor:pointer;padding:28px;border-radius:32px;
+    background:linear-gradient(180deg,rgba(255,255,255,.05),rgba(255,255,255,.02));border:1.5px dashed rgba(255,255,255,.16);transition:.25s;position:relative;overflow:hidden}
+  #drop::after{content:"";position:absolute;inset:0;background:radial-gradient(500px 300px at 50% 40%,rgba(212,255,63,.10),transparent 70%);opacity:0;transition:.3s;pointer-events:none}
+  #drop:hover,#drop.over{border-color:var(--lime)} #drop:hover::after,#drop.over::after{opacity:1}
+  .art{width:100%;max-width:440px;height:auto;display:block;margin:0 auto 22px}
+  .art .d{stroke-dasharray:var(--len);stroke-dashoffset:var(--len);animation:draw 1.7s cubic-bezier(.6,0,.2,1) var(--delay) forwards}
+  @keyframes draw{to{stroke-dashoffset:0}}
+  #drop h3{font-size:36px;font-weight:800;letter-spacing:-.04em;margin:0 0 10px;line-height:1.15}
+  #drop h3 b{color:var(--lime)}
+  #drop p{margin:0;color:var(--dim);font-size:14px}
+  .cta{display:inline-flex;align-items:center;gap:8px;margin-top:24px;padding:13px 24px;border-radius:999px;background:var(--lime);color:#0b0b0e;font-weight:700;font-size:14px;box-shadow:0 14px 34px -12px rgba(212,255,63,.7);transition:.2s}
+  #drop:hover .cta{transform:translateY(-2px)}
+
+  #stage{display:none}
+  .frame{border-radius:32px;padding:12px;background:var(--panel);border:1px solid var(--stroke);box-shadow:0 40px 80px -40px rgba(0,0,0,.8)}
+  .cmp{transition:opacity .15s;position:relative;border-radius:22px;overflow:hidden;user-select:none;touch-action:none;cursor:ew-resize;
+    background:conic-gradient(#1b1b21 25%,#15151a 0 50%,#1b1b21 0 75%,#15151a 0) 0 0/20px 20px}
+  .cmp canvas{display:block;width:100%;height:auto}
+  .cmp img{position:absolute;inset:0;width:100%;height:100%;object-fit:fill;clip-path:inset(0 50% 0 0);pointer-events:none}
+  .handle{position:absolute;top:0;bottom:0;left:50%;width:2px;background:var(--lime);box-shadow:0 0 18px rgba(212,255,63,.7);pointer-events:none}
+  .handle b{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:46px;height:46px;border-radius:50%;background:var(--lime);color:#0b0b0e;display:grid;place-items:center;font-size:12px;letter-spacing:-2px;box-shadow:0 8px 24px rgba(0,0,0,.5)}
+  .chip{position:absolute;top:14px;font-size:11px;font-weight:700;letter-spacing:.1em;padding:6px 12px;border-radius:999px;pointer-events:none}
+  .chip.l{left:14px;background:rgba(15,15,18,.7);color:#fff;backdrop-filter:blur(8px);border:1px solid rgba(255,255,255,.15)}
+  .chip.r{right:14px;background:var(--lime);color:#0b0b0e}
+  .meta{display:flex;justify-content:space-between;align-items:center;padding:12px 8px 2px;font-size:12px;color:var(--dim)}
+  .meta button{border:1px solid var(--stroke);background:var(--panel);color:var(--text);border-radius:999px;padding:7px 14px;font-size:12px;font-weight:600;cursor:pointer;font-family:inherit;transition:.15s}
+  .meta button:hover{border-color:var(--lime);color:var(--lime)}
+
+  /* 컨트롤 패널 */
+  aside{position:sticky;top:20px}
+  .panel{border-radius:28px;padding:20px;background:var(--panel);border:1px solid var(--stroke);backdrop-filter:blur(24px);box-shadow:0 30px 60px -30px rgba(0,0,0,.7)}
+  .eyebrow{display:flex;align-items:center;gap:8px;font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--dim);font-weight:700;margin:0 0 12px}
+  .eyebrow em{font-style:normal;color:var(--lime)}
+  .group+.group{margin-top:20px;padding-top:18px;border-top:1px solid var(--stroke)}
+  .pick{width:100%;padding:12px;border-radius:14px;border:1px solid var(--stroke);background:rgba(255,255,255,.06);color:var(--text);font-weight:600;font-size:14px;cursor:pointer;font-family:inherit;transition:.15s}
+  .pick:hover{background:rgba(255,255,255,.12)}
+
+  .seg{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+  .seg button{display:flex;flex-direction:column;align-items:center;gap:8px;padding:12px 4px 10px;border-radius:16px;border:1px solid var(--stroke);background:rgba(255,255,255,.03);color:var(--dim);font-size:12px;font-weight:600;cursor:pointer;font-family:inherit;transition:.18s}
+  .seg button svg{opacity:.7}
+  .seg button:hover{color:var(--text)}
+  .seg button.on{background:var(--lime);color:#0b0b0e;border-color:var(--lime);box-shadow:0 12px 26px -12px rgba(212,255,63,.7)}
+  .seg button.on svg{opacity:1}
+
+  .ctl+.ctl{margin-top:14px}
+  .ctl label{display:flex;justify-content:space-between;font-size:13px;margin-bottom:7px;color:#d9d9dd}
+  .ctl label .v{color:var(--lime);font-weight:700;font-variant-numeric:tabular-nums}
+  input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:20px;background:transparent;margin:0;cursor:pointer}
+  input[type=range]::-webkit-slider-runnable-track{height:4px;border-radius:4px;background:linear-gradient(90deg,var(--lime) var(--p,50%),rgba(255,255,255,.14) var(--p,50%))}
+  input[type=range]::-moz-range-track{height:4px;border-radius:4px;background:rgba(255,255,255,.14)}
+  input[type=range]::-moz-range-progress{height:4px;border-radius:4px;background:var(--lime)}
+  input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;height:18px;border-radius:50%;background:#fff;margin-top:-7px;box-shadow:0 0 0 4px rgba(212,255,63,.25),0 2px 8px rgba(0,0,0,.5);transition:.12s}
+  input[type=range]::-moz-range-thumb{width:16px;height:16px;border:0;border-radius:50%;background:#fff}
+  input[type=range]:active::-webkit-slider-thumb{box-shadow:0 0 0 7px rgba(212,255,63,.3),0 2px 8px rgba(0,0,0,.5)}
+
+  .opt{display:flex;align-items:center;justify-content:space-between;font-size:13px;padding:7px 0;color:#d9d9dd}
+  .sw{position:relative;width:40px;height:23px;flex:none}
+  .sw input{position:absolute;inset:0;opacity:0;margin:0;cursor:pointer;z-index:1}
+  .sw i{position:absolute;inset:0;background:rgba(255,255,255,.14);border-radius:999px;transition:.2s}
+  .sw i::after{content:"";position:absolute;top:3px;left:3px;width:17px;height:17px;border-radius:50%;background:#fff;transition:.2s}
+  .sw input:checked + i{background:var(--lime)}
+  .sw input:checked + i::after{transform:translateX(17px);background:#0b0b0e}
+  input[type=color]{-webkit-appearance:none;appearance:none;width:32px;height:32px;border:2px solid rgba(255,255,255,.3);border-radius:50%;padding:0;background:none;cursor:pointer}
+  input[type=color]::-webkit-color-swatch-wrapper{padding:0}
+  input[type=color]::-webkit-color-swatch{border:0;border-radius:50%}
+  input[type=color]::-moz-color-swatch{border:0;border-radius:50%}
+
+  .dl{width:100%;margin-top:22px;padding:16px;border:0;border-radius:18px;background:var(--lime);color:#0b0b0e;font-size:15px;font-weight:800;cursor:pointer;font-family:inherit;display:flex;align-items:center;justify-content:center;gap:10px;box-shadow:0 18px 38px -14px rgba(212,255,63,.75);transition:.18s}
+  .dl:hover:not(:disabled){transform:translateY(-2px)}
+  .dl:disabled{background:rgba(255,255,255,.08);color:#5d5d66;box-shadow:none;cursor:not-allowed}
+  .hint{font-size:12px;color:var(--dim);margin-top:12px;text-align:center}
+  @media(prefers-reduced-motion:reduce){.art .d{animation:none;stroke-dashoffset:0}}
+  @media(max-width:900px){#drop{min-height:440px} #drop h3{font-size:28px} aside{position:static}}
+
+  /* ---- 생성 탭 ---- */
+  header{gap:16px;flex-wrap:wrap}
+  .tabs{display:flex;gap:4px;padding:4px;border-radius:999px;background:var(--panel);border:1px solid var(--stroke)}
+  .tabs button{border:0;background:transparent;color:var(--dim);padding:9px 18px;border-radius:999px;font-size:13px;font-weight:700;cursor:pointer;font-family:inherit;transition:.18s}
+  .tabs button.on{background:var(--lime);color:#0b0b0e}
+  [hidden]{display:none!important}
+  .genstage{min-height:560px;border-radius:22px;display:grid;place-items:center;position:relative;overflow:hidden;
+    background:conic-gradient(#1b1b21 25%,#15151a 0 50%,#1b1b21 0 75%,#15151a 0) 0 0/20px 20px}
+  .genstage img{display:block;max-width:100%;max-height:78vh;width:auto;height:auto;margin:0 auto}
+  .genempty{text-align:center;padding:30px;max-width:420px}
+  .genempty .spark{width:68px;height:68px;margin:0 auto 18px;border-radius:50%;display:grid;place-items:center;background:rgba(212,255,63,.12);color:var(--lime)}
+  .genempty h3{font-size:26px;font-weight:800;letter-spacing:-.03em;margin:0 0 10px}
+  .genempty p{color:var(--dim);font-size:14px;line-height:1.7;margin:0}
+  .genload{text-align:center;color:var(--dim);font-size:13px}
+  .ring{width:46px;height:46px;margin:0 auto 14px;border-radius:50%;border:3px solid rgba(255,255,255,.12);border-top-color:var(--lime);animation:spin .9s linear infinite}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  .meta .btns{display:flex;gap:8px}
+  .meta button:disabled{opacity:.35;cursor:not-allowed;pointer-events:none}
+  .meta button.hot{background:var(--lime);color:#0b0b0e;border-color:var(--lime)}
+  .meta button.hot:hover{color:#0b0b0e;filter:brightness(1.08)}
+  .keybox{position:relative}
+  .keybox input{padding-right:44px}
+  .keybox button{position:absolute;right:6px;top:50%;transform:translateY(-50%);border:0;background:none;cursor:pointer;font-size:16px;opacity:.7}
+  #viewGen input[type=password],#viewGen input[type=text],#viewGen textarea,#viewGen select{width:100%;border-radius:14px;border:1px solid var(--stroke);background:rgba(255,255,255,.05);color:var(--text);font-family:inherit;font-size:13px;padding:11px 12px;outline:none;transition:.15s}
+  #viewGen input:focus,#viewGen textarea:focus,#viewGen select:focus{border-color:var(--lime);box-shadow:0 0 0 3px rgba(212,255,63,.15)}
+  #viewGen select option{background:#17171c}
+  #viewGen textarea{resize:vertical;line-height:1.55}
+  .chk{display:flex;align-items:center;gap:8px;font-size:12px;color:#d9d9dd;margin-top:10px;cursor:pointer}
+  .chk input{accent-color:var(--lime)}
+  .note{font-size:11.5px;color:var(--dim);line-height:1.55;margin-top:8px}
+  .modelrow{display:flex;gap:8px}
+  .modelrow button{flex:none;border:1px solid var(--stroke);background:rgba(255,255,255,.06);color:var(--text);border-radius:14px;padding:0 12px;font-size:12px;font-weight:600;cursor:pointer;font-family:inherit}
+  .modelrow button:hover{border-color:var(--lime);color:var(--lime)}
+  .chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+  .chips button{border:1px solid var(--stroke);background:transparent;color:var(--dim);border-radius:999px;padding:6px 11px;font-size:12px;cursor:pointer;font-family:inherit;transition:.15s}
+  .chips button:hover{color:var(--lime);border-color:var(--lime)}
+  .two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .mini{display:block;font-size:12px;color:var(--dim);margin-bottom:6px}
+  @media(max-width:900px){.genstage{min-height:360px}}
+  .notice{margin:2px 4px 12px;padding:11px 14px;border-radius:14px;font-size:13px;line-height:1.5}
+  .notice.warn{background:rgba(255,196,61,.12);border:1px solid rgba(255,196,61,.4);color:#ffd77a}
+  .notice.err{background:rgba(255,100,80,.12);border:1px solid rgba(255,100,80,.45);color:#ff9d8f}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="logo">
+      <div class="mark">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#0b0b0e" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17c4-10 7-10 9-4s5 5 9-6"/></svg>
+      </div>
+      <h1 class="brand">Linea<span>photo → line art</span></h1>
+    </div>
+    <nav class="tabs" id="tabs">
+      <button data-v="Convert" class="on">라인아트 변환</button>
+      <button data-v="Gen">GPT 이미지 생성</button>
+    </nav>
+    <div class="pill" id="pill">서버 내부 처리 · 외부 AI API 미사용</div>
+  </header>
+
+  <div id="viewConvert">
+  <main>
+    <section>
+      <div id="drop">
+        <div>
+          <svg class="art" viewBox="0 0 440 250" fill="none" stroke="#f3f3f1" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle class="d" cx="330" cy="72" r="30" stroke="#d4ff3f" style="--len:190;--delay:.2s"/>
+            <path class="d" d="M24 206 L128 82 L190 156 L236 110 L346 206 Z" style="--len:640;--delay:.6s"/>
+            <path class="d" d="M128 82 L146 108 L133 116 L120 104 L108 112" style="--len:120;--delay:1.5s"/>
+            <path class="d" d="M24 206 H420" style="--len:400;--delay:1.1s"/>
+            <path class="d" d="M44 226 q20 -10 40 0 t40 0 t40 0 t40 0 t40 0 t40 0 t40 0 t40 0" stroke="#8f7bff" style="--len:460;--delay:1.8s"/>
+            <path class="d" d="M368 154 q10 -26 20 0 M388 154 q10 -20 20 0" style="--len:90;--delay:2.2s"/>
+          </svg>
+          <h3>사진을 놓으면,<br><b>선</b>이 됩니다</h3>
+          <p>JPG · PNG · WebP · 붙여넣기(Ctrl/⌘+V)도 돼요</p>
+          <span class="cta">사진 고르기 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
+        </div>
+      </div>
+
+      <div id="stage">
+        <div class="frame">
+          <div class="notice" id="notice" hidden></div>
+          <div class="cmp" id="cmp">
+            <canvas id="out"></canvas>
+            <img id="orig" alt="원본">
+            <span class="chip l">ORIGINAL</span><span class="chip r">LINEA</span>
+            <div class="handle" id="handle"><b>◂▸</b></div>
+          </div>
+          <div class="meta"><span id="sizeCap"></span><button id="swap">다른 사진 선택</button></div>
+        </div>
+      </div>
+    </section>
+
+    <aside>
+      <div class="panel">
+        <input type="file" id="file" accept="image/*" hidden>
+        <div class="group"><button class="pick" id="pick">＋ 사진 선택</button></div>
+
+        <div class="group">
+          <p class="eyebrow"><em>01</em> 스타일</p>
+          <div class="seg" id="mode">
+            <button data-m="line" class="on">
+              <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8"/><path d="M8 14c1.5 2 6.5 2 8 0M9 10h.01M15 10h.01"/></svg>
+              라인아트</button>
+            <button data-m="pencil">
+              <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20l1-5L16 4l4 4L9 19z"/><path d="M14 6l4 4"/></svg>
+              연필</button>
+            <button data-m="edge">
+              <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 18L9 8l4 6 3-4 4 8z"/></svg>
+              윤곽선</button>
+          </div>
+        </div>
+
+        <div class="group">
+          <p class="eyebrow"><em>02</em> 선 조절</p>
+          <div class="ctl"><label>디테일(블러)<span class="v" id="vBlur"></span></label><input type="range" id="blur" min="1" max="20" value="4"></div>
+          <div class="ctl"><label>선 진하기<span class="v" id="vStrength"></span></label><input type="range" id="strength" min="0" max="100" value="60"></div>
+          <div class="ctl"><label>선 굵기<span class="v" id="vThick"></span></label><input type="range" id="thick" min="0" max="5" value="0"></div>
+          <div class="ctl"><label>노이즈 제거<span class="v" id="vClean"></span></label><input type="range" id="clean" min="0" max="100" value="20"></div>
+        </div>
+
+        <div class="group">
+          <p class="eyebrow"><em>03</em> 출력</p>
+          <div class="opt"><span>배경 투명</span><span class="sw"><input type="checkbox" id="transparent"><i></i></span></div>
+          <div class="opt"><span>반전 (검은 배경)</span><span class="sw"><input type="checkbox" id="invert"><i></i></span></div>
+          <div class="opt"><span>선 색상</span><input type="color" id="color" value="#000000"></div>
+          <div class="ctl" style="margin-top:12px"><label>최대 해상도<span class="v" id="vMax"></span></label><input type="range" id="max" min="600" max="4000" step="100" value="2000"></div>
+        </div>
+
+        <button class="dl" id="download" disabled>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 11l5 5 5-5M5 20h14"/></svg>PNG로 저장</button>
+        <div class="hint">끌어다 놓기 · 붙여넣기도 가능</div>
+      </div>
+    </aside>
+  </main>
+  </div>
+
+  <div id="viewGen" hidden>
+    <main>
+      <section>
+        <div class="frame">
+          <div class="genstage" id="genStage">
+            <div class="genempty" id="genEmpty">
+              <div class="spark"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/><path d="M19 16l.8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8z"/></svg></div>
+              <h3>상상한 장면을 글로 적어보세요</h3>
+              <p>오른쪽에 API 키와 프롬프트를 입력하고 생성을 누르면<br>GPT가 이미지를 만들어 줍니다.</p>
+            </div>
+            <div class="genload" id="genLoad" hidden><div class="ring"></div><p>이미지를 만드는 중… (최대 1분 정도 걸릴 수 있어요)</p></div>
+            <img id="genImg" alt="생성된 이미지" hidden>
+          </div>
+          <div class="meta"><span id="genCap">아직 생성된 이미지가 없어요</span>
+            <span class="btns"><button id="genSave" disabled>PNG 저장</button><button id="genToLine" disabled class="hot">라인아트로 변환 →</button></span>
+          </div>
+        </div>
+      </section>
+
+      <aside>
+        <div class="panel">
+          <div class="group">
+            <p class="eyebrow"><em>01</em> OpenAI API 키</p>
+            <div class="keybox">
+              <input type="password" id="gKey" placeholder="sk-..." autocomplete="off" spellcheck="false">
+              <button type="button" id="gKeyShow" title="보기/숨기기">👁</button>
+            </div>
+            <label class="chk"><input type="checkbox" id="gRemember"> 이 브라우저에 키 기억하기</label>
+            <div class="note">키는 이 서버를 거쳐 OpenAI로만 전달되며 서버에 저장·기록되지 않습니다. 공용 PC에서는 ‘기억하기’를 끄세요.</div>
+          </div>
+
+          <div class="group">
+            <p class="eyebrow"><em>02</em> 모델</p>
+            <div class="modelrow">
+              <select id="gModel"><option value="gpt-image-1">gpt-image-1</option></select>
+              <button type="button" id="gLoadModels">목록 불러오기</button>
+            </div>
+          </div>
+
+          <div class="group">
+            <p class="eyebrow"><em>03</em> 프롬프트</p>
+            <textarea id="gPrompt" rows="5" placeholder="예) 창가에 앉아 있는 고양이, 따뜻한 오후 햇살, 수채화 느낌"></textarea>
+            <div class="chips" id="gChips">
+              <button type="button" data-t="흰 배경, 굵은 검은 윤곽선만 있는 깔끔한 라인아트 일러스트, 채색 없음">라인아트풍</button>
+              <button type="button" data-t="부드러운 수채화 스타일">수채화</button>
+              <button type="button" data-t="귀여운 캐릭터 스티커 스타일, 단순한 형태">스티커</button>
+            </div>
+          </div>
+
+          <div class="group">
+            <p class="eyebrow"><em>04</em> 옵션</p>
+            <div class="two">
+              <div><label class="mini">크기</label>
+                <select id="gSize"><option value="auto">자동</option><option value="1024x1024">정사각 1024</option><option value="1536x1024">가로 1536×1024</option><option value="1024x1536">세로 1024×1536</option></select></div>
+              <div><label class="mini">품질</label>
+                <select id="gQuality"><option value="auto">자동</option><option value="low">낮음(빠름·저렴)</option><option value="medium">보통</option><option value="high">높음</option></select></div>
+            </div>
+          </div>
+
+          <button class="dl" id="gGo"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/></svg>이미지 생성</button>
+          <div class="hint" id="gErr" style="color:#ff8a7a"></div>
+          <div class="hint">생성 비용은 본인의 OpenAI 계정에 청구됩니다</div>
+        </div>
+      </aside>
+    </main>
+  </div>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const out = $('out'), octx = out.getContext('2d');
+let img = null, mode = 'line', fileName = 'image', currentFile = null, timer = null, ctrl = null;
+
+// ---------- 이미지 불러오기 ----------
+function loadFile(f) {
+  if (!f || !f.type.startsWith('image/')) return;
+  fileName = (f.name || 'image').replace(/\.[^.]+$/, '');
+  currentFile = f;
+  const url = URL.createObjectURL(f);
+  const im = new Image();
+  im.onload = () => {
+    img = im;
+    out.width = im.naturalWidth; out.height = im.naturalHeight;   // 원본 비율을 먼저 확정
+    $('orig').src = url;
+    $('drop').style.display = 'none';
+    $('stage').style.display = 'block';
+    $('download').disabled = false;
+    setCmp(50);
+    fitCmp();
+    schedule();
+  };
+  im.src = url;
+}
+$('pick').onclick = () => $('file').click();
+$('swap').onclick = () => $('file').click();
+$('file').onchange = e => { loadFile(e.target.files[0]); e.target.value = ''; };
+const drop = $('drop');
+['dragenter','dragover'].forEach(t => window.addEventListener(t, e => { e.preventDefault(); drop.classList.add('over'); }));
+['dragleave','drop'].forEach(t => window.addEventListener(t, e => { e.preventDefault(); drop.classList.remove('over'); }));
+window.addEventListener('drop', e => loadFile(e.dataTransfer.files[0]));
+window.addEventListener('paste', e => {
+  for (const it of e.clipboardData.items) if (it.type.startsWith('image/')) { loadFile(it.getAsFile()); break; }
+});
+drop.onclick = () => $('file').click();
+
+// ---------- 비교창 크기: 비율은 그대로, 높이는 화면의 78%까지 ----------
+function fitCmp() {
+  const cmp = $('cmp');
+  if (!out.width || !out.height) return;
+  const avail = cmp.parentElement.clientWidth - 24;                 // .frame 좌우 패딩 12px×2
+  const w = Math.min(avail, innerHeight * 0.78 * (out.width / out.height));
+  cmp.style.width = Math.max(120, Math.floor(w)) + 'px';
+  cmp.style.margin = '0 auto';
+}
+window.addEventListener('resize', () => { if (img) fitCmp(); });
+
+// ---------- 비교 슬라이더 ----------
+function setCmp(pct) {
+  pct = Math.max(0, Math.min(100, pct));
+  $('orig').style.clipPath = `inset(0 ${100 - pct}% 0 0)`;
+  $('handle').style.left = pct + '%';
+}
+(function () {
+  const cmp = $('cmp'); let drag = false;
+  const move = e => { const r = cmp.getBoundingClientRect(); setCmp((e.clientX - r.left) / r.width * 100); };
+  cmp.addEventListener('pointerdown', e => { drag = true; cmp.setPointerCapture(e.pointerId); move(e); });
+  cmp.addEventListener('pointermove', e => { if (drag) move(e); });
+  cmp.addEventListener('pointerup', () => drag = false);
+  cmp.addEventListener('pointercancel', () => drag = false);
+})();
+
+// ---------- UI ----------
+document.querySelectorAll('#mode button').forEach(b => b.onclick = () => {
+  document.querySelectorAll('#mode button').forEach(x => x.classList.remove('on'));
+  b.classList.add('on'); mode = b.dataset.m; schedule();
+});
+const sliders = { blur:'vBlur', strength:'vStrength', thick:'vThick', clean:'vClean', max:'vMax' };
+for (const [k, v] of Object.entries(sliders)) {
+  const el = $(k);
+  const upd = () => {
+    $(v).textContent = el.value;
+    el.style.setProperty('--p', ((el.value - el.min) / (el.max - el.min) * 100) + '%');
+  };
+  el.addEventListener('input', () => { upd(); schedule(); }); upd();
+}
+['transparent','invert','color'].forEach(k => $(k).addEventListener('input', schedule));
+
+function notice(msg, kind) {
+  const n = $('notice'); n.textContent = msg || ''; n.hidden = !msg; n.className = 'notice ' + (kind || '');
+}
+function schedule() {
+  if (!img) return;
+  clearTimeout(timer);
+  timer = setTimeout(render, 180);
+}
+
+// ---------- 브라우저 내장 변환 (서버에 연결할 수 없을 때 자동 사용) ----------
+function boxBlur(src, w, h, r) {           // 박스 블러 3회 ≈ 가우시안
+  const a = Float32Array.from(src), b = new Float32Array(src.length);   // 원본은 보존
+  for (let pass = 0; pass < 3; pass++) {
+    for (let y = 0; y < h; y++) {          // 가로
+      let sum = 0, o = y * w;
+      for (let x = -r; x <= r; x++) sum += a[o + Math.min(w - 1, Math.max(0, x))];
+      for (let x = 0; x < w; x++) {
+        b[o + x] = sum / (2 * r + 1);
+        sum += a[o + Math.min(w - 1, x + r + 1)] - a[o + Math.max(0, x - r)];
+      }
+    }
+    for (let x = 0; x < w; x++) {          // 세로
+      let sum = 0;
+      for (let y = -r; y <= r; y++) sum += b[Math.min(h - 1, Math.max(0, y)) * w + x];
+      for (let y = 0; y < h; y++) {
+        a[y * w + x] = sum / (2 * r + 1);
+        sum += b[Math.min(h - 1, y + r + 1) * w + x] - b[Math.max(0, y - r) * w + x];
+      }
+    }
+  }
+  return a;
+}
+
+function erode(src, w, h, n) {              // 어두운 선을 굵게 (min 필터)
+  if (n <= 0) return src;
+  const tmp = new Float32Array(src.length), dst = new Float32Array(src.length);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    let m = 255;
+    for (let k = -n; k <= n; k++) { const v = src[y*w + Math.min(w-1, Math.max(0, x+k))]; if (v < m) m = v; }
+    tmp[y*w + x] = m;
+  }
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    let m = 255;
+    for (let k = -n; k <= n; k++) { const v = tmp[Math.min(h-1, Math.max(0, y+k))*w + x]; if (v < m) m = v; }
+    dst[y*w + x] = m;
+  }
+  return dst;
+}
+
+function renderLocal() {
+  const maxSide = +$('max').value;
+  const s = Math.min(1, maxSide / Math.max(img.naturalWidth, img.naturalHeight));
+  const w = Math.max(1, Math.round(img.naturalWidth * s)), h = Math.max(1, Math.round(img.naturalHeight * s));
+  out.width = w; out.height = h;
+  octx.drawImage(img, 0, 0, w, h);
+  const d = octx.getImageData(0, 0, w, h).data;
+
+  const n = w * h, g = new Float32Array(n);
+  for (let i = 0; i < n; i++) {                // 투명 PNG는 흰 배경 위로 합성
+    const a = d[i*4+3] / 255;
+    const r = d[i*4]*a + 255*(1-a), gg = d[i*4+1]*a + 255*(1-a), b = d[i*4+2]*a + 255*(1-a);
+    g[i] = 0.299*r + 0.587*gg + 0.114*b;
+  }
+
+  const radius = Math.max(1, Math.round(+$('blur').value * Math.max(w, h) / 2000));
+  const strength = +$('strength').value / 100;
+  const clean = +$('clean').value / 100;
+  let L = new Float32Array(n);                 // 0=선, 255=배경
+
+  if (mode === 'line') {
+    // 가우시안 차이(DoG)로 경계의 어두운 쪽만 뽑아 균일한 굵기의 또렷한 선 생성
+    const r2 = Math.round(radius * 1.7) + 1;
+    const b1 = boxBlur(g, w, h, radius), b2 = boxBlur(g, w, h, r2);
+    const eps = 0.4 + (1 - strength) * 5 + clean * 6;      // 0~255 스케일
+    const soft = 1.5;                                      // 값이 작을수록 경계가 또렷
+    for (let i = 0; i < n; i++) {
+      const t = Math.min(1, Math.max(0, ((b2[i] - b1[i]) - eps) / soft));
+      L[i] = 255 * (1 - t);
+    }
+  } else if (mode === 'pencil') {
+    const inv = new Float32Array(n);
+    for (let i = 0; i < n; i++) inv[i] = 255 - g[i];
+    const bl = boxBlur(inv, w, h, radius);
+    const expo = 1 + strength * 6;
+    for (let i = 0; i < n; i++) {
+      let v = Math.min(255, g[i] * 255 / Math.max(1, 255 - bl[i]));
+      v = 255 * Math.pow(v / 255, expo);
+      const cut = 255 - clean * 80;
+      L[i] = v >= cut ? 255 : v;
+    }
+  } else {
+    const gs = boxBlur(g, w, h, radius);
+    const thr = clean * 60, range = 8 + (1 - strength) * 60;
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const X0 = Math.max(0, x-1), X1 = Math.min(w-1, x+1), Y0 = Math.max(0, y-1), Y1 = Math.min(h-1, y+1);
+      const p = (xx, yy) => gs[yy*w + xx];
+      const gx = -p(X0,Y0) - 2*p(X0,y) - p(X0,Y1) + p(X1,Y0) + 2*p(X1,y) + p(X1,Y1);
+      const gy = -p(X0,Y0) - 2*p(x,Y0) - p(X1,Y0) + p(X0,Y1) + 2*p(x,Y1) + p(X1,Y1);
+      const mag = Math.hypot(gx, gy) / 4;
+      const t = Math.min(1, Math.max(0, (mag - thr) / range));
+      L[y*w + x] = 255 * (1 - t);
+    }
+  }
+
+  L = erode(L, w, h, +$('thick').value);
+
+  const hex = $('color').value, lr = parseInt(hex.slice(1,3),16), lg = parseInt(hex.slice(3,5),16), lb = parseInt(hex.slice(5,7),16);
+  const transparent = $('transparent').checked, invert = $('invert').checked;
+  const bgv = invert ? 0 : 255;
+  const white = invert && hex === '#000000';   // 반전 + 기본 선색(검정)이면 흰 선
+  const cr = white ? 255 : lr, cg = white ? 255 : lg, cb = white ? 255 : lb;
+  const img2 = octx.createImageData(w, h), o = img2.data;
+  for (let i = 0; i < n; i++) {
+    const t = 1 - L[i] / 255;
+    if (transparent) {
+      o[i*4] = cr; o[i*4+1] = cg; o[i*4+2] = cb; o[i*4+3] = Math.round(t * 255);
+    } else {
+      o[i*4]   = bgv + (cr - bgv) * t;
+      o[i*4+1] = bgv + (cg - bgv) * t;
+      o[i*4+2] = bgv + (cb - bgv) * t;
+      o[i*4+3] = 255;
+    }
+  }
+  octx.putImageData(img2, 0, 0);
+  fitCmp();
+  $('sizeCap').textContent = `${w} × ${h}px · PNG · 브라우저 변환`;
+}
+
+
+// ---------- Linea API 호출 ----------
+async function render() {
+  if (!currentFile) return;
+  if (ctrl) ctrl.abort();
+  ctrl = new AbortController();
+  const fd = new FormData();
+  fd.append('file', currentFile);
+  fd.append('mode', mode);
+  fd.append('detail', $('blur').value);
+  fd.append('strength', $('strength').value / 100);
+  fd.append('thickness', $('thick').value);
+  fd.append('clean', $('clean').value / 100);
+  fd.append('max_side', $('max').value);
+  fd.append('color', $('color').value);
+  fd.append('transparent', $('transparent').checked);
+  fd.append('invert', $('invert').checked);
+  $('cmp').style.opacity = .6;
+  try {
+    const res = await fetch('/convert', { method: 'POST', body: fd, signal: ctrl.signal });
+    if (!res.ok) {
+      let msg = res.statusText;
+      try { const j = await res.json(); msg = typeof j.detail === 'string' ? j.detail : JSON.stringify(j.detail); } catch (e) {}
+      throw new Error(msg);
+    }
+    const bmp = await createImageBitmap(await res.blob());
+    out.width = bmp.width; out.height = bmp.height;
+    octx.clearRect(0, 0, out.width, out.height);
+    octx.drawImage(bmp, 0, 0);
+    fitCmp();
+    notice('');
+    $('sizeCap').textContent = `${bmp.width} × ${bmp.height}px · PNG`;
+  } catch (e) {
+    if (e.name === 'AbortError') return;
+    if (e instanceof TypeError) {            // 서버에 닿지 못함(서버 꺼짐, file:// 로 연 경우 등)
+      notice('서버에 연결되지 않아 이 브라우저에서 직접 변환했어요. 서버를 켠 뒤 http://localhost:8000 으로 열면 서버 변환을 사용합니다.', 'warn');
+      renderLocal();
+    } else {
+      notice('⚠ 변환 실패: ' + e.message, 'err');
+    }
+  } finally {
+    $('cmp').style.opacity = 1;
+  }
+}
+
+// ---------- 다운로드 ----------
+$('download').onclick = () => {
+  out.toBlob(blob => {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = fileName + '_lineart.png';
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  }, 'image/png');
+};
+
+// =====================  탭 전환  =====================
+function showView(v) {
+  document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.v === v));
+  $('viewConvert').hidden = v !== 'Convert';
+  $('viewGen').hidden = v !== 'Gen';
+  $('pill').textContent = v === 'Gen' ? '내 OpenAI 키 사용 · 키는 저장되지 않음' : '서버 내부 처리 · 외부 AI API 미사용';
+}
+document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => showView(b.dataset.v));
+
+// =====================  GPT 이미지 생성  =====================
+let genBlob = null;
+const LS = { get(k){ try { return localStorage.getItem(k); } catch(e){ return null; } },
+             set(k,v){ try { localStorage.setItem(k,v); } catch(e){} },
+             del(k){ try { localStorage.removeItem(k); } catch(e){} } };
+if (LS.get('linea_openai_key')) { $('gKey').value = LS.get('linea_openai_key'); $('gRemember').checked = true; }
+$('gRemember').onchange = () => { if (!$('gRemember').checked) LS.del('linea_openai_key'); };
+$('gKeyShow').onclick = () => { const k = $('gKey'); k.type = k.type === 'password' ? 'text' : 'password'; };
+$('gChips').querySelectorAll('button').forEach(b => b.onclick = () => {
+  const p = $('gPrompt'); p.value = (p.value.trim() ? p.value.trim() + ', ' : '') + b.dataset.t; p.focus();
+});
+
+function gErr(msg) { $('gErr').textContent = msg || ''; }
+function keyHeader() {
+  const k = $('gKey').value.trim();
+  if (!k) throw new Error('OpenAI API 키를 입력해 주세요');
+  if ($('gRemember').checked) LS.set('linea_openai_key', k);
+  return { 'X-OpenAI-Key': k };
+}
+async function errMsg(res) {
+  try { const j = await res.json(); return typeof j.detail === 'string' ? j.detail : JSON.stringify(j.detail); }
+  catch (e) { return res.statusText; }
+}
+
+$('gLoadModels').onclick = async () => {
+  gErr('');
+  const btn = $('gLoadModels'); btn.disabled = true; btn.textContent = '불러오는 중…';
+  try {
+    const res = await fetch('/models', { headers: keyHeader() });
+    if (!res.ok) throw new Error(await errMsg(res));
+    const { models } = await res.json();
+    if (!models.length) throw new Error('이 키로 쓸 수 있는 이미지 모델을 찾지 못했어요');
+    const sel = $('gModel'), prev = sel.value;
+    sel.innerHTML = models.map(m => `<option value="${m}">${m}</option>`).join('');
+    if (models.includes(prev)) sel.value = prev;
+  } catch (e) { gErr(e.message); }
+  btn.disabled = false; btn.textContent = '목록 불러오기';
+};
+
+$('gGo').onclick = async () => {
+  gErr('');
+  const prompt = $('gPrompt').value.trim();
+  if (!prompt) return gErr('프롬프트를 입력해 주세요');
+  let headers;
+  try { headers = { ...keyHeader(), 'Content-Type': 'application/json' }; } catch (e) { return gErr(e.message); }
+  const go = $('gGo'); go.disabled = true;
+  $('genEmpty').hidden = true; $('genImg').hidden = true; $('genLoad').hidden = false;
+  $('genSave').disabled = $('genToLine').disabled = true;
+  try {
+    const res = await fetch('/generate', { method: 'POST', headers,
+      body: JSON.stringify({ model: $('gModel').value, prompt, size: $('gSize').value, quality: $('gQuality').value }) });
+    if (!res.ok) throw new Error(await errMsg(res));
+    genBlob = await res.blob();
+    const url = URL.createObjectURL(genBlob);
+    const im = $('genImg'); im.onload = () => { $('genCap').textContent = `${im.naturalWidth} × ${im.naturalHeight}px · PNG`; };
+    im.src = url; im.hidden = false;
+    $('genSave').disabled = $('genToLine').disabled = false;
+  } catch (e) {
+    gErr(e.message);
+    $('genEmpty').hidden = !!genBlob; if (genBlob) $('genImg').hidden = false;
+    if (genBlob) $('genSave').disabled = $('genToLine').disabled = false;
+  }
+  $('genLoad').hidden = true; go.disabled = false;
+};
+
+$('genSave').onclick = () => {
+  if (!genBlob) return;
+  const a = document.createElement('a'); a.href = URL.createObjectURL(genBlob); a.download = 'linea_generated.png';
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+};
+$('genToLine').onclick = () => {
+  if (!genBlob) return;
+  showView('Convert');
+  loadFile(new File([genBlob], 'generated.png', { type: 'image/png' }));
+};
+</script>
+</body>
+</html>
